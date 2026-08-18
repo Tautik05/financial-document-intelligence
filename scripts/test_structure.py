@@ -37,19 +37,51 @@ if __name__ == "__main__":
     for element_type, count in counts.items():
         print(f"{element_type}: {count}")
 
-    print("\nDetected headings:")
-    print("=" * 80)
+    print("\nSample contextual elements:")
+    print("=" * 100)
 
-    heading_count = 0
+    count = 0
 
     for element in elements:
 
-        if element["type"] != "heading":
+        if element["type"] not in (
+            "paragraph",
+            "table",
+        ):
             continue
 
-        heading_count += 1
+        hierarchy = element["hierarchy"]
+
+        if hierarchy["section"] is None:
+            continue
 
         print(
-            f"{heading_count:03d}. "
-            f"{element['text']}"
+            f"\nType: {element['type']}"
         )
+
+        print(
+            f"Section: {hierarchy['section']}"
+        )
+
+        print(
+            f"Major: {hierarchy['major']}"
+        )
+
+        print(
+            f"Minor: {hierarchy['minor']}"
+        )
+
+        if element["type"] == "paragraph":
+            print(
+                f"Text: {element['text'][:300]}"
+            )
+
+        else:
+            print(
+                f"Rows: {len(element['rows'])}"
+            )
+
+        count += 1
+
+        if count >= 15:
+            break
