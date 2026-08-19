@@ -8,14 +8,77 @@ from docx.oxml.text.paragraph import CT_P
 from docx.oxml.table import CT_Tbl
 
 
+# ---------------------------------------------------------------------------
+# Patterns
+# ---------------------------------------------------------------------------
+
 NOTE_PATTERN = re.compile(
     r"^NOTE\s+\d+\s*[—-]",
     re.IGNORECASE,
 )
 
 
+# Known document-level financial report sections.
+#
+# These are intentionally explicit rather than trying to infer every
+# uppercase paragraph as a section. This prevents ordinary uppercase
+# headings from accidentally becoming document sections.
+DOCUMENT_SECTION_PATTERNS = [
+    re.compile(r"^A NEW ERA OF AI$"),
+    re.compile(r"^OUR OPPORTUNITY$"),
+    re.compile(r"^OUR RESPONSIBILITY$"),
+    re.compile(r"^OUR CULTURE$"),
+    re.compile(
+        r"^ISSUER PURCHASES OF EQUITY SECURITIES,"
+        r"\s*DIVIDENDS,\s*AND STOCK PERFORMANCE$"
+    ),
+    re.compile(r"^BUSINESS$"),
+    re.compile(
+        r"^MANAGEMENT[’']S DISCUSSION AND ANALYSIS"
+    ),
+    re.compile(
+        r"^STATEMENT OF MANAGEMENT[’']S RESPONSIBILITY"
+    ),
+    re.compile(
+        r"^QUANTITATIVE AND QUALITATIVE DISCLOSURES"
+    ),
+    re.compile(
+        r"^FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA$"
+    ),
+    re.compile(r"^NOTES TO FINANCIAL STATEMENTS$"),
+    re.compile(
+        r"^REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM$"
+    ),
+    re.compile(
+        r"^CHANGES IN AND DISAGREEMENTS WITH ACCOUNTANTS"
+    ),
+    re.compile(r"^CONTROLS AND PROCEDURES$"),
+    re.compile(
+        r"^REPORT OF MANAGEMENT ON INTERNAL CONTROL"
+    ),
+    re.compile(
+        r"^DIRECTORS AND EXECUTIVE OFFICERS OF MICROSOFT CORPORATION$"
+    ),
+    re.compile(r"^INVESTOR RELATIONS$"),
+]
+
+
+# Obvious document/table labels that should not become headings even when
+# formatting happens to be bold.
+FALSE_POSITIVE_HEADINGS = {
+    "total",
+    "subtotal",
+}
+
+
+# ---------------------------------------------------------------------------
+# Document iteration
+# ---------------------------------------------------------------------------
+
 def iter_block_items(document):
-    """Yield paragraphs and tables in document order."""
+    """
+    Yield paragraphs and tables in their original document order.
+    """
 
     body = document.element.body
 
@@ -28,8 +91,14 @@ def iter_block_items(document):
             yield Table(child, document)
 
 
+# ---------------------------------------------------------------------------
+# Formatting
+# ---------------------------------------------------------------------------
+
 def get_paragraph_formatting(paragraph):
-    """Extract useful formatting information from runs."""
+    """
+    Extract useful formatting information from paragraph runs.
+    """
 
     runs = []
 
@@ -55,12 +124,6 @@ def get_paragraph_formatting(paragraph):
     return runs
 
 
-def is_note_heading(text):
-    """Check whether text is an explicit financial-statement note."""
-
-    return bool(NOTE_PATTERN.match(text.strip()))
-
-
 def get_heading_formatting(paragraph):
     """
     Determine the dominant formatting of a paragraph.
@@ -76,33 +139,77 @@ def get_heading_formatting(paragraph):
     if not runs:
         return "unknown"
 
-    # We only consider runs containing actual text.
+    # Every meaningful run must be bold.
     bold_runs = [
-        run for run in runs
+        run
+        for run in runs
         if run["bold"] is True
     ]
 
     if len(bold_runs) != len(runs):
         return "unknown"
 
+    # Bold + italic -> lower-level heading.
     italic_runs = [
-        run for run in runs
+        run
+        for run in runs
         if run["italic"] is True
     ]
 
-    # Bold + italic → lower-level heading candidate.
     if len(italic_runs) == len(runs):
         return "minor"
 
-    # Bold + non-italic → higher-level heading candidate.
+    # Bold + non-italic -> higher-level heading.
     return "major"
+
+
+# ---------------------------------------------------------------------------
+# Heading detection
+# ---------------------------------------------------------------------------
+
+def is_note_heading(text):
+    """
+    Check whether text is an explicit financial statement note heading.
+    """
+
+    return bool(
+        NOTE_PATTERN.match(text.strip())
+    )
+
+
+def is_document_section_heading(text):
+    """
+    Check whether text represents a document-level section.
+    """
+
+    normalized = " ".join(text.strip().split())
+
+    for pattern in DOCUMENT_SECTION_PATTERNS:
+
+        if pattern.match(normalized):
+            return True
+
+    return False
+
+
+def is_false_positive_heading(text):
+    """
+    Reject obvious table/financial labels that should not become headings.
+    """
+
+    normalized = " ".join(
+        text.strip().lower().split()
+    )
+
+    return normalized in FALSE_POSITIVE_HEADINGS
 
 
 def is_potential_heading(paragraph):
     """
     Detect heading candidates using conservative heuristics.
 
-    This function does not attempt to determine hierarchy.
+    This function determines whether a paragraph looks like a heading.
+    Hierarchy is handled separately.
     """
 
     text = paragraph.text.strip()
@@ -110,8 +217,16 @@ def is_potential_heading(paragraph):
     if not text:
         return False
 
+    # Obvious false positives.
+    if is_false_positive_heading(text):
+        return False
+
     # Explicit NOTE headings are always candidates.
     if is_note_heading(text):
+        return True
+
+    # Known document-level sections are always candidates.
+    if is_document_section_heading(text):
         return True
 
     # Long prose is unlikely to be a heading.
@@ -120,7 +235,14 @@ def is_potential_heading(paragraph):
 
     # Bullet/list items are not headings.
     if text.startswith(
-        ("•", "-", "–", "▪")
+        (
+            "•",
+            "-",
+            "–",
+            "▪",
+            "○",
+            "·",
+        )
     ):
         return False
 
@@ -131,7 +253,7 @@ def is_potential_heading(paragraph):
     if formatting == "unknown":
         return False
 
-    # Avoid treating very long sentences as headings.
+    # Avoid treating long sentences as headings.
     if len(text.split()) > 15:
         return False
 
@@ -140,24 +262,42 @@ def is_potential_heading(paragraph):
 
 def classify_heading(paragraph):
     """
-    Classify a detected heading.
+    Classify a paragraph.
 
     Returns:
+
         {
             "is_heading": bool,
             "heading_type": str | None
         }
+
+    Heading types:
+
+        section
+        major
+        minor
     """
 
     text = paragraph.text.strip()
 
     if not is_potential_heading(paragraph):
+
         return {
             "is_heading": False,
             "heading_type": None,
         }
 
+    # Explicit financial statement notes.
     if is_note_heading(text):
+
+        return {
+            "is_heading": True,
+            "heading_type": "section",
+        }
+
+    # Document-level sections.
+    if is_document_section_heading(text):
+
         return {
             "is_heading": True,
             "heading_type": "section",
@@ -173,9 +313,13 @@ def classify_heading(paragraph):
     }
 
 
+# ---------------------------------------------------------------------------
+# Hierarchy
+# ---------------------------------------------------------------------------
+
 def add_hierarchy(elements):
     """
-    Add hierarchical section context to parsed elements.
+    Add hierarchical context to every parsed element.
 
     Hierarchy:
 
@@ -183,8 +327,13 @@ def add_hierarchy(elements):
             major
                 minor
 
-    Non-heading elements inherit the currently
-    active hierarchy.
+    Example:
+
+        section = NOTES TO FINANCIAL STATEMENTS
+            major = Revenue
+                minor = Revenue Recognition
+
+    Non-heading elements inherit the currently active hierarchy.
     """
 
     current_section = None
@@ -193,35 +342,42 @@ def add_hierarchy(elements):
 
     for element in elements:
 
-        element["hierarchy"] = {
-            "section": current_section,
-            "major": current_major,
-            "minor": current_minor,
-        }
+        if element["type"] == "heading":
 
-        if element["type"] != "heading":
-            continue
+            heading_type = element["heading_type"]
+            text = element["text"]
 
-        heading_type = element["heading_type"]
-        text = element["text"]
+            # ---------------------------------------------------------------
+            # Section
+            # ---------------------------------------------------------------
 
-        if heading_type == "section":
+            if heading_type == "section":
 
-            current_section = text
-            current_major = None
-            current_minor = None
+                current_section = text
+                current_major = None
+                current_minor = None
 
-        elif heading_type == "major":
+            # ---------------------------------------------------------------
+            # Major
+            # ---------------------------------------------------------------
 
-            current_major = text
-            current_minor = None
+            elif heading_type == "major":
 
-        elif heading_type == "minor":
+                current_major = text
+                current_minor = None
 
-            current_minor = text
+            # ---------------------------------------------------------------
+            # Minor
+            # ---------------------------------------------------------------
 
-        # Store the heading's own hierarchy after
-        # updating the active context.
+            elif heading_type == "minor":
+
+                current_minor = text
+
+        # Store the CURRENT hierarchy.
+        #
+        # This is done after processing headings so the heading itself
+        # receives its own hierarchy.
         element["hierarchy"] = {
             "section": current_section,
             "major": current_major,
@@ -231,15 +387,48 @@ def add_hierarchy(elements):
     return elements
 
 
+# ---------------------------------------------------------------------------
+# Tables
+# ---------------------------------------------------------------------------
+
+def parse_table(table):
+    """
+    Convert a DOCX table into a list of rows.
+
+    Each row is represented as a list of cell strings.
+    """
+
+    rows = []
+
+    for row in table.rows:
+
+        rows.append(
+            [
+                cell.text.strip()
+                for cell in row.cells
+            ]
+        )
+
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Main parser
+# ---------------------------------------------------------------------------
+
 def parse_docx_structure(file_path: str) -> list[dict]:
     """
     Parse a DOCX into ordered structural elements.
 
-    The parser preserves:
-    - paragraphs
-    - headings
-    - tables
-    - formatting metadata
+    Preserves:
+
+        - paragraphs
+        - headings
+        - tables
+        - formatting metadata
+        - heading hierarchy
+        - source metadata
+        - original document order
     """
 
     path = Path(file_path)
@@ -257,6 +446,10 @@ def parse_docx_structure(file_path: str) -> list[dict]:
         iter_block_items(document)
     ):
 
+        # ================================================================
+        # Paragraph
+        # ================================================================
+
         if isinstance(block, Paragraph):
 
             text = block.text.strip()
@@ -268,21 +461,28 @@ def parse_docx_structure(file_path: str) -> list[dict]:
                 block
             )
 
+            is_heading = classification[
+                "is_heading"
+            ]
+
             elements.append(
                 {
                     "type": (
                         "heading"
-                        if classification["is_heading"]
+                        if is_heading
                         else "paragraph"
                     ),
+
                     "text": text,
+
                     "heading_type": (
                         classification[
                             "heading_type"
                         ]
-                        if classification["is_heading"]
+                        if is_heading
                         else None
                     ),
+
                     "metadata": {
                         "source": path.name,
                         "element_index": index,
@@ -296,23 +496,18 @@ def parse_docx_structure(file_path: str) -> list[dict]:
                 }
             )
 
+        # ================================================================
+        # Table
+        # ================================================================
+
         elif isinstance(block, Table):
-
-            rows = []
-
-            for row in block.rows:
-
-                rows.append(
-                    [
-                        cell.text.strip()
-                        for cell in row.cells
-                    ]
-                )
 
             elements.append(
                 {
                     "type": "table",
-                    "rows": rows,
+
+                    "rows": parse_table(block),
+
                     "metadata": {
                         "source": path.name,
                         "element_index": index,
