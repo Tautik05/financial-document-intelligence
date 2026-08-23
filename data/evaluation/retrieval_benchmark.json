@@ -1,0 +1,185 @@
+{
+  "document_id": "microsoft_2023",
+  "questions": [
+    {
+      "id": "q01",
+      "category": "numerical",
+      "question": "What was Microsoft's total revenue in fiscal year 2023?",
+      "expected_anchor": "Total | $ 211,915 | $ 198,270 | $ 168,088"
+    },
+    {
+      "id": "q02",
+      "category": "segments",
+      "question": "What were Microsoft's three reportable segments?",
+      "expected_anchor": "Productivity and Business Processes, Intelligent Cloud, and More Personal Computing"
+    },
+    {
+      "id": "q03",
+      "category": "multi_year",
+      "question": "What was Intelligent Cloud revenue in fiscal years 2023, 2022, and 2021?",
+      "expected_anchor": "Intelligent Cloud | 87,907 | 74,965 | 59,728"
+    },
+    {
+      "id": "q04",
+      "category": "responsible_ai",
+      "question": "What does Microsoft say about its approach to responsible AI?",
+      "expected_anchor": "Our commitment to responsible AI is not new."
+    },
+    {
+      "id": "q05",
+      "category": "segments",
+      "question": "What products and services are included in Microsoft's Productivity and Business Processes segment?",
+      "expected_anchor": "Our Productivity and Business Processes segment consists of products and services"
+    },
+    {
+      "id": "q06",
+      "category": "numerical",
+      "question": "What was Microsoft's operating income in fiscal year 2023?",
+      "expected_anchor": "Total | $ 88,523 | $ 83,383 | $ 69,916"
+    },
+    {
+      "id": "q07",
+      "category": "multi_year",
+      "question": "What was Microsoft's revenue in fiscal year 2022?",
+      "expected_anchor": "Total | $ 211,915 | $ 198,270 | $ 168,088"
+    },
+    {
+      "id": "q08",
+      "category": "segments",
+      "question": "What does Microsoft's More Personal Computing segment include?",
+      "expected_anchor": "Our More Personal Computing segment consists of products and services"
+    },
+    {
+      "id": "q09",
+      "category": "segments",
+      "question": "What does Microsoft's Intelligent Cloud segment include?",
+      "expected_anchor": "Our Intelligent Cloud segment consists"
+    },
+    {
+      "id": "q10",
+      "category": "segments",
+      "question": "What does Microsoft's Productivity and Business Processes segment primarily comprise?",
+      "expected_anchor": "Office Commercial"
+    },
+    {
+      "id": "q11",
+      "category": "numerical",
+      "question": "How much did Microsoft revenue increase in fiscal year 2023?",
+      "expected_anchor": "Revenue increased $13.6 billion or 7%"
+    },
+    {
+      "id": "q12",
+      "category": "numerical",
+      "question": "How much did Microsoft's cost of revenue increase in fiscal year 2023?",
+      "expected_anchor": "Cost of revenue increased $3.2 billion or 5%"
+    },
+    {
+      "id": "q13",
+      "category": "numerical",
+      "question": "How much did Microsoft's gross margin increase in fiscal year 2023?",
+      "expected_anchor": "Gross margin increased $10.4 billion or 8%"
+    },
+    {
+      "id": "q14",
+      "category": "numerical",
+      "question": "What was Microsoft's Microsoft Cloud gross margin percentage in fiscal year 2023?",
+      "expected_anchor": "Microsoft Cloud gross margin percentage increased 2 points to 72%"
+    },
+    {
+      "id": "q15",
+      "category": "multi_year",
+      "question": "What was Productivity and Business Processes revenue in fiscal years 2023, 2022, and 2021?",
+      "expected_anchor": "Productivity and Business Processes | $ 69,274 | $ 63,364 | $ 53,915"
+    },
+    {
+      "id": "q16",
+      "category": "multi_year",
+      "question": "What was More Personal Computing revenue in fiscal years 2023, 2022, and 2021?",
+      "expected_anchor": "More Personal Computing | 54,734 | 59,941 | 54,445"
+    },
+    {
+      "id": "q17",
+      "category": "multi_year",
+      "question": "What was Microsoft's total operating income in fiscal years 2023, 2022, and 2021?",
+      "expected_anchor": "Total | $ 88,523 | $ 83,383 | $ 69,916"
+    },
+    {
+      "id": "q18",
+      "category": "segments",
+      "question": "What was the revenue growth of Productivity and Business Processes in fiscal year 2023?",
+      "expected_anchor": "Revenue increased $5.9 billion or 9%"
+    },
+    {
+      "id": "q19",
+      "category": "segments",
+      "question": "What was the revenue growth of Intelligent Cloud in fiscal year 2023?",
+      "expected_anchor": "Intelligent Cloud revenue increased"
+    },
+    {
+      "id": "q20",
+      "category": "segments",
+      "question": "What was the revenue change for More Personal Computing in fiscal year 2023?",
+      "expected_anchor": "More Personal Computing revenue decreased"
+    },
+    {
+      "id": "q21",
+      "category": "business",
+      "question": "What is Microsoft's mission?",
+      "expected_anchor": "Microsoft is a technology company whose mission is to empower every person"
+    },
+    {
+      "id": "q22",
+      "category": "business",
+      "question": "What does Microsoft say about AI transforming productivity?",
+      "expected_anchor": "This next generation of AI will reshape every software category"
+    },
+    {
+      "id": "q23",
+      "category": "responsible_ai",
+      "question": "Since when has Microsoft worked on its responsible AI practice?",
+        "expected_anchor": "Since 2017, we’ve worked to develop our responsible AI practice"    
+    },
+    {
+      "id": "q24",
+      "category": "responsible_ai",
+      "question": "What does Microsoft say about AI governance and regulation?",
+      "expected_anchor": "advocate for AI regulations and governance globally"
+    },
+    {
+      "id": "q25",
+      "category": "business",
+      "question": "What are Microsoft's ambitions for the Intelligent Cloud and Intelligent Edge?",
+      "expected_anchor": "Build the Intelligent Cloud and Intelligent Edge Platform"
+    },
+    {
+      "id": "q26",
+      "category": "business",
+      "question": "What products are part of Microsoft's productivity and collaboration offerings?",
+      "expected_anchor": "Office 365, Dynamics 365, and LinkedIn"
+    },
+    {
+      "id": "q27",
+      "category": "segments",
+      "question": "What products are included in Microsoft's More Personal Computing segment?",
+      "expected_anchor": "Windows, including Windows OEM licensing"
+    },
+    {
+      "id": "q28",
+      "category": "business",
+      "question": "What does Microsoft say about its cloud business?",
+      "expected_anchor": "Our cloud business benefits from three economies of scale"
+    },
+    {
+      "id": "q29",
+      "category": "responsible_ai",
+      "question": "How does Microsoft help customers develop and deploy AI safely?",
+      "expected_anchor": "enable our customers and partners to develop and deploy AI safely"
+    },
+    {
+      "id": "q30",
+      "category": "business",
+      "question": "What does Microsoft say about its approach to technology and society?",
+        "expected_anchor": "we have a responsibility to promote and protect people’s fundamental rights"    
+    }
+  ]
+}
