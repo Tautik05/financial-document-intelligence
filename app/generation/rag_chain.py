@@ -1,169 +1,233 @@
-from langchain_core.documents import Document
+from langchain_core.output_parsers import StrOutputParser
 
-from app.retrieval.vector_store import (
-    get_retriever,
-)
-
-from app.generation.prompts import (
-    RAG_PROMPT,
-)
-
-from app.generation.llm import (
-    create_llm,
-)
+from app.generation.llm import create_llm
+from app.generation.prompts import RAG_PROMPT
+from app.retrieval.vector_store import get_pdf_retriever
 
 
-def format_documents(
-    documents: list[Document],
-) -> str:
+DEFAULT_INDEX_NAME = "financial-document-rag-pdf"
+DEFAULT_TOP_K = 5
+
+
+def format_documents(documents) -> str:
     """
-    Convert retrieved documents into a
-    structured context string for the LLM.
+    Format retrieved documents into a structured context
+    that can be provided to the LLM.
+
+    Each chunk includes useful source metadata so that the
+    model can distinguish sections and pages.
     """
 
-    context_parts = []
+    formatted_documents = []
 
-    for document in documents:
-
+    for rank, document in enumerate(documents, start=1):
         metadata = document.metadata
 
         chunk_id = metadata.get(
-            "chunk_id"
+            "chunk_id",
+            "unknown",
         )
 
         section = metadata.get(
-            "section"
+            "section",
+            "Unknown section",
         )
 
-        major_heading = metadata.get(
-            "major_heading"
+        page_start = metadata.get(
+            "page_start",
         )
 
-        minor_heading = metadata.get(
-            "minor_heading"
+        page_end = metadata.get(
+            "page_end",
         )
 
-        context_parts.append(
+        chunk_type = metadata.get(
+            "chunk_type",
+            "unknown",
+        )
+
+        source = metadata.get(
+            "source",
+            "Unknown source",
+        )
+
+        if page_start is None:
+            page_information = "Unknown page"
+
+        elif page_end is None or page_start == page_end:
+            page_information = f"Page {page_start}"
+
+        else:
+            page_information = (
+                f"Pages {page_start}-{page_end}"
+            )
+
+        formatted_documents.append(
             f"""
-[CHUNK {chunk_id}]
-
-Section:
-{section}
-
-Major Heading:
-{major_heading}
-
-Minor Heading:
-{minor_heading}
+SOURCE {rank}
+--------------------
+Chunk ID: {chunk_id}
+Section: {section}
+Pages: {page_information}
+Chunk type: {chunk_type}
+Source: {source}
 
 Content:
 {document.page_content}
-""".strip()
+"""
         )
 
-    return "\n\n".join(
-        context_parts
+    return "\n".join(
+        formatted_documents
     )
 
 
-
-def retrieve_documents(
-    question: str,
+def answer_question(
     document_id: str,
-    k: int = 5,
-) -> list[Document]:
+    question: str,
+    index_name: str = DEFAULT_INDEX_NAME,
+    k: int = DEFAULT_TOP_K,
+) -> dict:
     """
-    Retrieve relevant chunks from Pinecone.
+    Retrieve relevant chunks from a specific PDF namespace
+    and generate a grounded answer using Gemini.
+
+    Parameters
+    ----------
+    document_id:
+        Unique identifier of the uploaded document.
+
+    question:
+        User's question.
+
+    index_name:
+        Pinecone index containing the document vectors.
+
+    k:
+        Number of chunks retrieved for generation.
+
+    Returns
+    -------
+    dict
+        {
+            "answer": str,
+            "sources": list,
+        }
     """
 
-    retriever = get_retriever(
+    if not document_id:
+        raise ValueError(
+            "document_id must not be empty."
+        )
+
+    if not question or not question.strip():
+        raise ValueError(
+            "question must not be empty."
+        )
+
+    # ------------------------------------------------------------------
+    # 1. Create document-scoped retriever
+    # ------------------------------------------------------------------
+
+    retriever = get_pdf_retriever(
         document_id=document_id,
+        index_name=index_name,
         k=k,
     )
 
-    return retriever.invoke(
+    # ------------------------------------------------------------------
+    # 2. Retrieve relevant document chunks
+    # ------------------------------------------------------------------
+
+    documents = retriever.invoke(
         question
     )
 
+    if not documents:
+        return {
+            "answer": (
+                "I could not find relevant information "
+                "in the uploaded document."
+            ),
+            "sources": [],
+        }
 
-def generate_answer(
-    question: str,
-    documents: list[Document],
-) -> str:
-    """
-    Generate a grounded answer using the
-    retrieved document context.
-    """
+    # ------------------------------------------------------------------
+    # 3. Format retrieved chunks for the LLM
+    # ------------------------------------------------------------------
 
     context = format_documents(
         documents
     )
 
-    prompt = RAG_PROMPT.invoke(
+    # ------------------------------------------------------------------
+    # 4. Create LLM
+    # ------------------------------------------------------------------
+
+    llm = create_llm()
+
+    # ------------------------------------------------------------------
+    # 5. Build RAG chain
+    # ------------------------------------------------------------------
+
+    chain = (
+        RAG_PROMPT
+        | llm
+        | StrOutputParser()
+    )
+
+    # ------------------------------------------------------------------
+    # 6. Generate grounded answer
+    # ------------------------------------------------------------------
+
+    answer = chain.invoke(
         {
             "context": context,
             "question": question,
         }
     )
 
-    llm = create_llm()
+    # ------------------------------------------------------------------
+    # 7. Extract source metadata for UI/API
+    # ------------------------------------------------------------------
 
-    response = llm.invoke(
-        prompt
-    )
+    sources = []
 
-    content = response.content
+    for rank, document in enumerate(
+        documents,
+        start=1,
+    ):
+        metadata = document.metadata
 
-    if isinstance(content, str):
-        return content
-
-    if isinstance(content, list):
-
-        text_parts = []
-
-        for part in content:
-
-            if isinstance(part, dict):
-
-                text = part.get("text")
-
-                if text:
-                    text_parts.append(
-                        text
-                    )
-
-        return "".join(
-            text_parts
+        sources.append(
+            {
+                "rank": rank,
+                "chunk_id": metadata.get(
+                    "chunk_id"
+                ),
+                "page_start": metadata.get(
+                    "page_start"
+                ),
+                "page_end": metadata.get(
+                    "page_end"
+                ),
+                "section": metadata.get(
+                    "section"
+                ),
+                "chunk_type": metadata.get(
+                    "chunk_type"
+                ),
+                "source": metadata.get(
+                    "source"
+                ),
+            }
         )
 
-    return str(content)
+    # ------------------------------------------------------------------
+    # 8. Return answer + sources
+    # ------------------------------------------------------------------
 
-
-def answer_question(
-    question: str,
-    document_id: str,
-    k: int = 5,
-) -> tuple[str, list[Document]]:
-    """
-    Execute the complete RAG pipeline.
-
-    Returns:
-        answer:
-            Generated answer.
-
-        documents:
-            Retrieved source documents.
-    """
-
-    documents = retrieve_documents(
-        question=question,
-        document_id=document_id,
-        k=k,
-    )
-
-    answer = generate_answer(
-        question=question,
-        documents=documents,
-    )
-
-    return answer, documents
+    return {
+        "answer": answer.strip(),
+        "sources": sources,
+    }

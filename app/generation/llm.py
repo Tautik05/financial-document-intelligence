@@ -10,24 +10,16 @@ sys.path.insert(
 )
 
 
-from langchain_google_genai import (
-    ChatGoogleGenerativeAI,
-)
-
-from app.config import (
-    validate_settings,
-)
+from langchain_google_genai import ChatGoogleGenerativeAI
+from app.config import validate_settings
 
 
-DEFAULT_LLM_MODEL = (
-    "gemini-3.6-flash"
-)
+DEFAULT_LLM_MODEL = "gemini-3.6-flash"
 
 
 def create_llm() -> ChatGoogleGenerativeAI:
     """
-    Create the Gemini LLM used for
-    grounded RAG answer generation.
+    Create the Gemini LLM used for grounded RAG answer generation.
     """
 
     validate_settings()
