@@ -19,3 +19,5 @@ data/processed/
 # OS
 .DS_Store
 Thumbs.db
+
+tests/GOOG-10-Q-Q1-2026.pdf
