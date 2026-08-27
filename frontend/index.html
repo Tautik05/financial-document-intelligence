@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Financial Document Intelligence</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- HTML sanitization -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+</head>
+
+
+<body class="min-h-screen bg-slate-950 text-slate-100">
+
+    <div class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+
+        <!-- ================================================================
+             HEADER
+        ================================================================= -->
+
+        <header class="mb-8 sm:mb-10">
+
+            <div class="flex items-start gap-3">
+
+                <div
+                    class="flex h-11 w-11 shrink-0 items-center justify-center
+                           rounded-xl border border-slate-700 bg-slate-900
+                           text-xl"
+                >
+                    📊
+                </div>
+
+                <div>
+
+                    <h1
+                        class="text-2xl font-bold tracking-tight
+                               sm:text-3xl"
+                    >
+                        Financial Document Intelligence
+                    </h1>
+
+                    <p
+                        class="mt-2 max-w-2xl text-sm leading-6
+                               text-slate-400 sm:text-base"
+                    >
+                        Ask questions about financial reports using
+                        grounded retrieval-augmented generation.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- ================================================================
+             UPLOAD
+        ================================================================= -->
+
+        <section
+            class="rounded-2xl border border-slate-800
+                   bg-slate-900 p-4 shadow-xl sm:p-6"
+        >
+
+            <div>
+
+                <h2 class="text-lg font-semibold sm:text-xl">
+                    Upload Financial Document
+                </h2>
+
+                <p class="mt-1 text-sm text-slate-400">
+                    Upload a financial PDF to create a searchable document.
+                </p>
+
+            </div>
+
+
+            <!-- File selector -->
+
+            <div class="mt-5">
+
+                <label
+                    for="pdf-file"
+                    id="drop-zone"
+                    class="group block cursor-pointer rounded-xl
+                           border-2 border-dashed border-slate-700
+                           bg-slate-950/50 p-6 text-center
+                           transition hover:border-slate-500
+                           hover:bg-slate-950 sm:p-10"
+                >
+
+                    <div
+                        class="mx-auto flex h-14 w-14 items-center
+                               justify-center rounded-xl
+                               bg-slate-900 text-2xl
+                               ring-1 ring-slate-800"
+                    >
+                        📄
+                    </div>
+
+                    <p class="mt-4 font-medium">
+                        Choose a financial PDF
+                    </p>
+
+                    <p class="mt-1 text-sm text-slate-500">
+                        Click to browse your files
+                    </p>
+
+                    <input
+                        id="pdf-file"
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        class="hidden"
+                    >
+
+                </label>
+
+
+                <!-- Selected file -->
+
+                <div
+                    id="selected-file-container"
+                    class="mt-3 hidden items-center gap-3
+                           rounded-lg border border-slate-800
+                           bg-slate-950 p-3"
+                >
+
+                    <span class="text-lg">
+                        📄
+                    </span>
+
+                    <p
+                        id="selected-file"
+                        class="min-w-0 flex-1 truncate text-sm
+                               text-slate-300"
+                    ></p>
+
+                </div>
+
+            </div>
+
+
+            <!-- Upload button -->
+
+            <button
+                id="upload-button"
+                disabled
+                class="mt-5 w-full rounded-lg bg-white px-5 py-3
+                       text-sm font-semibold text-slate-900
+                       transition hover:bg-slate-200
+                       disabled:cursor-not-allowed
+                       disabled:opacity-40 sm:w-auto"
+            >
+                Upload & Process
+            </button>
+
+
+            <!-- Upload status -->
+
+            <div
+                id="upload-status"
+                class="mt-4 hidden rounded-lg border p-4 text-sm"
+            ></div>
+
+        </section>
+
+
+        <!-- ================================================================
+             DOCUMENT STATUS
+        ================================================================= -->
+
+        <section
+            id="document-info"
+            class="mt-6 hidden rounded-xl border border-slate-800
+                   bg-slate-900 p-4"
+        >
+
+            <div
+                class="flex flex-col gap-3 sm:flex-row
+                       sm:items-center sm:justify-between"
+            >
+
+                <div class="min-w-0">
+
+                    <p
+                        class="text-xs font-medium uppercase
+                               tracking-wider text-slate-500"
+                    >
+                        Current document
+                    </p>
+
+                    <p
+                        id="document-name"
+                        class="mt-1 truncate text-sm font-medium
+                               text-slate-200"
+                    ></p>
+
+                </div>
+
+
+                <span
+                    id="document-status"
+                    class="w-fit rounded-full bg-slate-800
+                           px-3 py-1 text-xs font-semibold
+                           text-slate-400"
+                >
+                    No document
+                </span>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================================================================
+             QUERY
+        ================================================================= -->
+
+        <section
+            id="query-section"
+            class="mt-6 rounded-2xl border border-slate-800
+                   bg-slate-900 p-4 shadow-xl sm:mt-8 sm:p-6"
+        >
+
+            <div>
+
+                <h2 class="text-lg font-semibold sm:text-xl">
+                    Ask a Question
+                </h2>
+
+                <p class="mt-1 text-sm text-slate-400">
+                    Ask questions about the uploaded financial document.
+                </p>
+
+            </div>
+
+
+            <!-- Question -->
+
+            <textarea
+                id="question"
+                rows="4"
+                placeholder="What was the company's revenue?"
+                class="mt-5 w-full resize-y rounded-xl
+                       border border-slate-700 bg-slate-950
+                       p-4 text-sm leading-6 text-slate-100
+                       outline-none transition
+                       placeholder:text-slate-600
+                       focus:border-slate-500
+                       focus:ring-1 focus:ring-slate-500"
+            ></textarea>
+
+
+            <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+
+                <button
+                    id="ask-button"
+                    disabled
+                    class="w-full rounded-lg bg-white px-5 py-3
+                           text-sm font-semibold text-slate-900
+                           transition hover:bg-slate-200
+                           disabled:cursor-not-allowed
+                           disabled:opacity-40 sm:w-auto"
+                >
+                    Ask Question
+                </button>
+
+            </div>
+
+
+            <!-- ============================================================
+                 ANSWER
+            ============================================================= -->
+
+            <div
+                id="answer-container"
+                class="mt-8 hidden"
+            >
+
+                <div
+                    class="mb-3 flex items-center justify-between"
+                >
+
+                    <h3 class="text-lg font-semibold">
+                        Answer
+                    </h3>
+
+                </div>
+
+
+                <article
+                    id="answer"
+                    class="rounded-xl border border-slate-800
+                           bg-slate-950 p-4 text-sm leading-7
+                           text-slate-300 sm:p-6"
+                ></article>
+
+            </div>
+
+
+            <!-- ============================================================
+                 SOURCES
+            ============================================================= -->
+
+            <div
+                id="sources-container"
+                class="mt-8 hidden"
+            >
+
+                <div
+                    class="mb-3 flex items-center justify-between"
+                >
+
+                    <h3 class="text-lg font-semibold">
+                        Sources
+                    </h3>
+
+                    <span
+                        class="text-xs text-slate-500"
+                    >
+                        Retrieved context
+                    </span>
+
+                </div>
+
+
+                <div
+                    id="sources"
+                    class="grid gap-3"
+                ></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================================================================
+             FOOTER
+        ================================================================= -->
+
+        <footer
+            class="py-8 text-center text-xs text-slate-600"
+        >
+            Financial Document Intelligence · RAG-powered
+        </footer>
+
+    </div>
+
+
+    <script src="/static/app.js"></script>
+
+</body>
+
+</html>

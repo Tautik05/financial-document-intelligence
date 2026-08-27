@@ -1,4 +1,7 @@
 from __future__ import annotations
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from uuid import UUID
 
@@ -43,6 +46,26 @@ app = FastAPI(
     version="1.0.0",
 )
 
+
+# ============================================================================
+# FRONTEND
+# ============================================================================
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="static",
+)
+
+
+@app.get("/", include_in_schema=False)
+def frontend():
+    return FileResponse(
+        FRONTEND_DIR / "index.html"
+    )
 
 # ============================================================================
 # HEALTH
