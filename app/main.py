@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import (
     Depends,
     FastAPI,
@@ -10,12 +12,25 @@ from fastapi import (
 
 from sqlalchemy.orm import Session
 
-from app.database.connection import (
-    get_db,
+from app.database.connection import get_db
+
+from app.database.models import (
+    Document,
+    DocumentStatus,
 )
 
 from app.services.document_service import (
     create_document,
+)
+
+from app.generation.rag_chain import (
+    answer_question,
+)
+
+from app.schemas.document import (
+    DocumentResponse,
+    QueryRequest,
+    QueryResponse,
 )
 
 
@@ -33,10 +48,8 @@ app = FastAPI(
 # HEALTH
 # ============================================================================
 
-
 @app.get("/health")
 def health_check() -> dict[str, str]:
-
     return {
         "status": "ok"
     }
@@ -46,8 +59,10 @@ def health_check() -> dict[str, str]:
 # DOCUMENT UPLOAD
 # ============================================================================
 
-
-@app.post("/api/documents")
+@app.post(
+    "/api/documents",
+    response_model=DocumentResponse,
+)
 async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -62,16 +77,13 @@ async def upload_document(
             detail="Filename is required.",
         )
 
-    if not file.filename.lower().endswith(
-        ".pdf"
-    ):
+    if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail="Only PDF files are supported.",
         )
 
     try:
-
         pdf_bytes = await file.read()
 
         document = create_document(
@@ -96,6 +108,9 @@ async def upload_document(
             "expires_at": (
                 document.expires_at
             ),
+            "deleted_at": (
+                document.deleted_at
+            ),
         }
 
     except ValueError as exc:
@@ -114,5 +129,151 @@ async def upload_document(
 
         raise HTTPException(
             status_code=500,
-            detail=str(exc),
+            detail="Document processing failed.",
         ) from exc
+
+
+# ============================================================================
+# DOCUMENT QUERY
+# ============================================================================
+
+@app.post(
+    "/api/documents/{document_id}/query",
+    response_model=QueryResponse,
+)
+def query_document(
+    document_id: UUID,
+    request: QueryRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Ask a question about an uploaded financial PDF.
+    """
+
+    # ------------------------------------------------------------------------
+    # 1. Validate question
+    # ------------------------------------------------------------------------
+
+    if not request.question.strip():
+
+        raise HTTPException(
+            status_code=400,
+            detail="Question must not be empty.",
+        )
+
+    # ------------------------------------------------------------------------
+    # 2. Find document in PostgreSQL
+    # ------------------------------------------------------------------------
+
+    document = db.get(
+        Document,
+        document_id,
+    )
+
+    if document is None:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found.",
+        )
+
+    # ------------------------------------------------------------------------
+    # 3. Make sure document is ready
+    # ------------------------------------------------------------------------
+
+    if document.status != DocumentStatus.READY:
+
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Document is not ready. "
+                f"Current status: "
+                f"{document.status.value}"
+            ),
+        )
+
+    # ------------------------------------------------------------------------
+    # 4. Run existing RAG pipeline
+    # ------------------------------------------------------------------------
+
+    try:
+
+        result = answer_question(
+            document_id=str(
+                document.document_id
+            ),
+            question=request.question.strip(),
+        )
+
+        return {
+            "document_id": str(
+                document.document_id
+            ),
+            "question": (
+                request.question.strip()
+            ),
+            "answer": result["answer"],
+            "sources": result["sources"],
+        }
+
+    except Exception as exc:
+
+        print(
+            "QUERY PROCESSING ERROR:",
+            repr(exc),
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to answer the question.",
+        ) from exc
+
+
+# ============================================================================
+# DOCUMENT DETAILS
+# ============================================================================
+
+@app.get(
+    "/api/documents/{document_id}",
+    response_model=DocumentResponse,
+)
+def get_document(
+    document_id: UUID,
+    db: Session = Depends(get_db),
+):
+    """
+    Get the status and metadata of an uploaded document.
+    """
+
+    document = db.get(
+        Document,
+        document_id,
+    )
+
+    if document is None:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found.",
+        )
+
+    return {
+        "document_id": str(
+            document.document_id
+        ),
+        "filename": (
+            document.original_filename
+        ),
+        "status": (
+            document.status.value
+        ),
+        "created_at": (
+            document.created_at
+        ),
+        "expires_at": (
+            document.expires_at
+        ),
+        "deleted_at": (
+            document.deleted_at
+        ),
+    }

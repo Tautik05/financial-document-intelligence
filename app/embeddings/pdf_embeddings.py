@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+from functools import lru_cache
 import sys
 from pathlib import Path
 
@@ -340,12 +340,18 @@ class PDFEmbeddings(Embeddings):
 # FACTORY
 # ============================================================================
 
+@lru_cache(maxsize=1)
 def create_pdf_embedding_model(
     model_name: str = DEFAULT_EMBEDDING_MODEL,
     batch_size: int = DEFAULT_BATCH_SIZE,
 ) -> PDFEmbeddings:
+    
     """
-    Create the PDF embedding model.
+    Lazily create and cache the BGE embedding model.
+
+    The model is loaded on the first call and reused for all
+    subsequent embedding and retrieval operations within the
+    same backend process.
     """
 
     return PDFEmbeddings(
